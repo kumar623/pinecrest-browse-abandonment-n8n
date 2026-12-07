@@ -37,7 +37,7 @@ curl -X POST https://YOUR-N8N/webhook/pinecrest-browse-abandonment \
   -d '{"products":[{"name":"...","price":49.00,"url":"https://...","description":"..."}]}'
 ```
 
-Either way, Each product needs `name`, `price`, `url` and `description`. Each product you add gets its own 3 emails and QA report.
+Either way, each product needs `name`, `price`, `url` and `description`. Each product you add gets its own 3 emails and QA report.
 
 To prove the checks work, set `INJECT_TEST_ERRORS = true` in **Products**. Email 3 then gets a wrong price, loses its link and gains a made-up claim, and the report marks it **FAIL**.
 
