@@ -1,0 +1,256 @@
+{
+  "name": "Pinecrest - Browse abandonment emails + QA",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f9f6b9c5-aa64-4c1c-8f27-cb3927722b7c",
+      "name": "Run workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// PRODUCT DATA - edit this list to run the workflow on new products.\n// One object per product. Copy these fields from the product sheet.\n// ============================================================\nconst products = [\n  {\n    sku: \"SAMPLE-001\",\n    name: \"Ember Mini Camp Stove\",\n    price: 49.00,\n    url: \"https://pinecrest.example/ember-stove\",\n    description: \"SAMPLE ROW - replace with the real product table from the brief. Ultralight canister stove with piezo igniter. Weighs 3.1 oz. Boils 1L of water in 3.5 minutes.\"\n  }\n];\n\n// Set to true to deliberately break Email 3 (wrong price, missing link,\n// made-up claim) and prove the QA checks catch it. Keep false for real runs.\nconst INJECT_TEST_ERRORS = false;\n\nreturn products.map(p => ({ json: { ...p, price: Number(p.price), inject_test_errors: INJECT_TEST_ERRORS } }));\n"
+      },
+      "id": "87a5432f-9a01-43c4-8b34-e8b58de2031b",
+      "name": "Products",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds the request for the email-writing AI step.\nconst p = $json;\nconst system = `You are the email copywriter for Pinecrest Outdoor, a camping gear store.\nWrite a 3-email browse-abandonment flow for a shopper who viewed a product page but did not add it to the cart.\n\nRules:\n- Use ONLY facts found in the product data. Do not invent specs, materials, awards, warranties, reviews, shipping offers or discounts.\n- If you mention the price, write it exactly as $${p.price.toFixed(2)}.\n- Every email body must contain the exact product URL: ${p.url}\n- Friendly, outdoorsy, concise. Body copy 60-120 words. No emoji in subject lines.\n- Email 1 (sent ~1 hour later): gentle reminder.\n- Email 2 (sent ~1 day later): benefits, using the real specs.\n- Email 3 (sent ~3 days later): last nudge, soft urgency without fake scarcity.\n- Subject lines under 60 characters. Preview text 40-90 characters and must not repeat the subject.\n\nReturn ONLY valid JSON, no markdown fences, in exactly this shape:\n{\"emails\":[{\"email_number\":1,\"send_delay\":\"1 hour\",\"subject_lines\":[\"\",\"\",\"\"],\"preview_text\":\"\",\"body\":\"\"}, ...3 emails]}`;\n\nconst user = `Product data:\n${JSON.stringify({ name: p.name, price: p.price, url: p.url, description: p.description }, null, 2)}`;\n\nreturn [{ json: {\n  product: p,\n  body: {\n    model: \"claude-sonnet-5-5\",\n    max_tokens: 3000,\n    system,\n    messages: [{ role: \"user\", content: user }]\n  }\n}}];\n"
+      },
+      "id": "433cbe3d-c88e-4522-be7f-6af9f28eeef4",
+      "name": "Build writer prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "85c7f4ea-43c3-4cb1-a067-56e91f7e0c94",
+      "name": "AI: write 3 emails",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reads the AI reply and turns it into structured emails.\nconst reply = $json;\nconst product = $('Build writer prompt').item.json.product;\nconst text = (reply.content || []).filter(c => c.type === 'text').map(c => c.text).join('');\nconst cleaned = text.replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\nlet emails;\ntry {\n  emails = JSON.parse(cleaned).emails;\n} catch (e) {\n  throw new Error('The AI did not return valid JSON. Raw reply: ' + text.slice(0, 500));\n}\n\n// Demo mode: break Email 3 on purpose so the checks have something to catch.\nif (product.inject_test_errors && emails[2]) {\n  emails[2].body = emails[2].body.split(product.url).join('[link removed]') +\n    ` Now only $${(product.price - 10).toFixed(2)}, and it's fully waterproof with a lifetime warranty.`;\n}\nreturn [{ json: { product, emails } }];\n"
+      },
+      "id": "21db570b-68b0-45b1-9fe4-f7c8e8495caf",
+      "name": "Parse emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// RULE-BASED QA: links, prices, structure. No AI here, just code.\nconst { product, emails } = $json;\nconst priceRe = /\\$\\s?(\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)/g;\nconst urlRe = /https?:\\/\\/[^\\s)\"'<>\\]]+/g;\n\nconst checked = emails.map(e => {\n  const issues = [];\n  const allText = [...(e.subject_lines || []), e.preview_text || '', e.body || ''].join('\\n');\n\n  // 1. Link check\n  if (!(e.body || '').includes(product.url)) issues.push(`MISSING LINK: body does not contain ${product.url}`);\n  const urls = (allText.match(urlRe) || []).map(u => u.replace(/[.,;!?]+$/, ''));\n  urls.filter(u => u !== product.url).forEach(u => issues.push(`UNKNOWN LINK: ${u} is not the product URL`));\n\n  // 2. Price check\n  const prices = [...allText.matchAll(priceRe)].map(m => Number(m[1].replace(/,/g, '')));\n  prices.filter(v => Math.abs(v - product.price) > 0.001)\n        .forEach(v => issues.push(`WRONG PRICE: email says $${v.toFixed(2)}, product data says $${product.price.toFixed(2)}`));\n\n  // 3. Structure check\n  if (!Array.isArray(e.subject_lines) || e.subject_lines.length !== 3) issues.push('STRUCTURE: needs exactly 3 subject lines');\n  (e.subject_lines || []).forEach((s, i) => { if (s.length > 60) issues.push(`STRUCTURE: subject line ${i + 1} is ${s.length} chars (max 60)`); });\n  if (!e.preview_text) issues.push('STRUCTURE: preview text is missing');\n  if (!e.body) issues.push('STRUCTURE: body is missing');\n\n  return { ...e, rule_issues: issues, prices_found: prices };\n});\nreturn [{ json: { product, emails: checked } }];\n"
+      },
+      "id": "97b94bc4-afd9-4e25-a0b5-8c6d81744a6c",
+      "name": "Check links & prices",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds the request for the AI claim checker. It sees ONLY the product\n// data and the emails, and is told to be strict.\nconst { product, emails } = $json;\nconst system = `You are a strict fact-checker for marketing emails.\nYou get product data and draft emails. List every factual claim in the emails about the product\n(specs, weight, speed, materials, features, warranty, reviews, awards, shipping, discounts, comparisons)\nthat the product data does NOT directly support. Do not flag general opinion or tone\n(\"perfect for weekend trips\", \"you'll love it\"). Do not flag the price or URL; code checks those.\n\nReturn ONLY valid JSON, no markdown fences:\n{\"results\":[{\"email_number\":1,\"unsupported_claims\":[{\"claim\":\"exact quote from email\",\"reason\":\"why the data does not support it\"}]}]}\nInclude all 3 emails, with an empty array when there is nothing to flag.`;\n\nconst user = `PRODUCT DATA:\\n${JSON.stringify({ name: product.name, price: product.price, url: product.url, description: product.description }, null, 2)}\\n\\nEMAILS:\\n` +\n  emails.map(e => `--- Email ${e.email_number} ---\\nSubjects: ${(e.subject_lines || []).join(' | ')}\\nPreview: ${e.preview_text}\\nBody: ${e.body}`).join('\\n\\n');\n\nreturn [{ json: { product, emails, body: { model: \"claude-sonnet-5-5\", max_tokens: 2000, system, messages: [{ role: \"user\", content: user }] } } }];\n"
+      },
+      "id": "377bdcc2-53e0-485d-8068-7fdab4cd48f1",
+      "name": "Build claims prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "fc877299-57bc-48cb-9900-9dcb574792e3",
+      "name": "AI: check claims",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Final report: one row per email with PASS / FAIL and every reason.\nconst { product, emails } = $('Build claims prompt').item.json;\nconst text = ($json.content || []).filter(c => c.type === 'text').map(c => c.text).join('');\nlet results = [];\nlet checkerError = null;\ntry {\n  results = JSON.parse(text.replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim()).results || [];\n} catch (e) {\n  checkerError = 'Claim checker reply was not valid JSON, so claims were not verified.';\n}\n\nreturn emails.map(e => {\n  const r = results.find(x => Number(x.email_number) === Number(e.email_number));\n  const claims = (r?.unsupported_claims || []).map(c => `UNSUPPORTED CLAIM: \"${c.claim}\" (${c.reason})`);\n  const issues = [...e.rule_issues, ...claims, ...(checkerError ? [checkerError] : [])];\n  const s = e.subject_lines || [];\n  return { json: {\n    status: issues.length ? 'FAIL' : 'PASS',\n    product: product.name,\n    email_number: e.email_number,\n    send_delay: e.send_delay,\n    subject_1: s[0], subject_2: s[1], subject_3: s[2],\n    preview_text: e.preview_text,\n    body: e.body,\n    issue_count: issues.length,\n    issues: issues.join('\\n') || 'None'\n  }};\n});\n"
+      },
+      "id": "7a975531-0627-42f2-ab32-5341987e34cb",
+      "name": "QA report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Run workflow": {
+      "main": [
+        [
+          {
+            "node": "Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Products": {
+      "main": [
+        [
+          {
+            "node": "Build writer prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build writer prompt": {
+      "main": [
+        [
+          {
+            "node": "AI: write 3 emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI: write 3 emails": {
+      "main": [
+        [
+          {
+            "node": "Parse emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse emails": {
+      "main": [
+        [
+          {
+            "node": "Check links & prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check links & prices": {
+      "main": [
+        [
+          {
+            "node": "Build claims prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build claims prompt": {
+      "main": [
+        [
+          {
+            "node": "AI: check claims",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI: check claims": {
+      "main": [
+        [
+          {
+            "node": "QA report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
