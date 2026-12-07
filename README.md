@@ -5,7 +5,7 @@ An n8n workflow that takes a product and writes a 3-email "you looked at this bu
 ## How it works
 
 ```
-Run workflow → Products → AI: write 3 emails → Parse emails
+Run workflow / Webhook → Products → AI: write 3 emails → Parse emails
 → Check links & prices (code) → AI: check claims → QA report (PASS / FAIL per email)
 ```
 
@@ -27,7 +27,17 @@ Run workflow → Products → AI: write 3 emails → Parse emails
 
 ## Run it on new data
 
-Open the **Products** node and edit the `products` list. Each product needs `name`, `price`, `url` and `description`. Each product you add gets its own 3 emails and QA report.
+**Option A (in n8n):** open the **Products** node and edit the `products` list.
+
+**Option B (webhook):** switch the workflow on, then POST a new product list. The response is the QA report.
+
+```bash
+curl -X POST https://YOUR-N8N/webhook/pinecrest-browse-abandonment \
+  -H "Content-Type: application/json" \
+  -d '{"products":[{"name":"...","price":49.00,"url":"https://...","description":"..."}]}'
+```
+
+Either way, Each product needs `name`, `price`, `url` and `description`. Each product you add gets its own 3 emails and QA report.
 
 To prove the checks work, set `INJECT_TEST_ERRORS = true` in **Products**. Email 3 then gets a wrong price, loses its link and gains a made-up claim, and the report marks it **FAIL**.
 
