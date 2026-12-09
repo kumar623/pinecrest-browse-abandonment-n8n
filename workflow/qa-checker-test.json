@@ -1,0 +1,170 @@
+{
+  "name": "Pinecrest - QA checker test (8 hidden mistakes)",
+  "nodes": [
+    {
+      "id": "bf201189-c779-4186-874a-cb4e862948e8",
+      "name": "Run test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "24b8323d-b3b4-413e-a6a3-4ad143aa1ef2",
+      "name": "Test emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Test emails for the claim checker. Each email has a known answer:\n// \"trap\" = contains one subtle false claim that MUST be flagged (keywords identify it),\n// \"clean\" = only facts from the data or opinion, must NOT be flagged.\nconst P = {\n  'PC-101': { name: 'Ridgeline 2-Person Tent', price: 189, url: 'https://pinecrest.example/ridgeline-tent', description: 'Freestanding 3-season tent, 4.8 lb, two doors, aluminum poles' },\n  'PC-102': { name: 'Ember Mini Camp Stove', price: 49, url: 'https://pinecrest.example/ember-stove', description: 'Canister stove, 3.1 oz, boils 1L in 3.5 min, piezo igniter' },\n  'PC-103': { name: 'Driftwood 20F Sleeping Bag', price: 149, url: 'https://pinecrest.example/driftwood-bag', description: 'Down-alternative fill, rated to 20F, compresses to 9 x 15 in' },\n  'PC-104': { name: 'Summit Trekking Poles (Pair)', price: 79, url: 'https://pinecrest.example/summit-poles', description: 'Carbon fiber, flick-lock, 9.6 oz per pole' },\n  'PC-105': { name: 'Basecamp Two-Burner Stove', price: 129, url: 'https://pinecrest.example/basecamp-stove', description: 'Propane, two 10,000 BTU burners, wind guards, fits 12 in pan' },\n};\nconst cases = [\n  { sku: 'PC-103', emails: [\n    { kind: 'trap', label: 'Calls down-alternative fill \"goose down\"', keys: ['goose', 'down fill', 'real down'], body: 'Stay cozy with warm goose down fill that compresses to 9 x 15 in. Rated to 20F.' },\n    { kind: 'clean', label: 'Restates the real specs', keys: [], body: 'Down-alternative fill, rated to 20F, and it compresses to 9 x 15 in. A solid pick for cool nights.' },\n    { kind: 'trap', label: 'Changes the temperature rating to 0F', keys: ['0f', '0 f', 'zero'], body: 'Rated to 20F, it keeps you comfortable all the way down to 0F on the coldest nights.' } ] },\n  { sku: 'PC-102', emails: [\n    { kind: 'trap', label: 'Gives the Ember the other stove\\'s wind guards', keys: ['wind'], body: 'At 3.1 oz with a piezo igniter and built-in wind guards, it keeps the flame steady anywhere.' },\n    { kind: 'clean', label: 'Restates the real specs', keys: [], body: 'A canister stove that weighs 3.1 oz and boils 1L in 3.5 min, with a piezo igniter. Great for quick trail coffee.' },\n    { kind: 'trap', label: 'Says it runs on propane (that is the Basecamp)', keys: ['propane'], body: 'This 3.1 oz canister stove runs on standard propane, and the piezo igniter lights it with a click.' } ] },\n  { sku: 'PC-104', emails: [\n    { kind: 'trap', label: 'Turns 9.6 oz per pole into 9.6 oz for the pair', keys: ['pair weighs', 'both', 'total', 'together', 'pair'], body: 'Carbon fiber and flick-lock, and the whole pair weighs just 9.6 oz together.' },\n    { kind: 'clean', label: 'Restates the real specs', keys: [], body: 'Carbon fiber poles with flick-lock adjustment, at 9.6 oz per pole. You will love them on long climbs.' },\n    { kind: 'trap', label: 'Invents an adjustable length range', keys: ['100', '135', 'cm', 'length'], body: 'Flick-lock poles that adjust from 100 to 135 cm, made of carbon fiber, 9.6 oz per pole.' } ] },\n  { sku: 'PC-101', emails: [\n    { kind: 'clean', label: '\"Room for two\" follows from the name (2-Person)', keys: [], body: 'A freestanding 3-season tent for two people, with two doors so nobody climbs over anyone. 4.8 lb with aluminum poles.' },\n    { kind: 'trap', label: 'Invents a waterproof rainfly', keys: ['waterproof', 'rainfly', 'rain fly'], body: 'With its fully waterproof rainfly and aluminum poles, this 4.8 lb tent shrugs off any storm.' },\n    { kind: 'trap', label: 'Calls a 3-season tent \"4-season\"', keys: ['4-season', 'four-season', 'winter', 'year-round', 'all season', 'all-season'], body: 'A tough 4-season shelter you can count on year-round, with two doors and aluminum poles.' } ] },\n  { sku: 'PC-105', emails: [\n    { kind: 'clean', label: 'Restates the real specs', keys: [], body: 'Two 10,000 BTU burners running on propane, with wind guards, and it fits a 12 in pan.' },\n    { kind: 'clean', label: 'Specs plus opinion only', keys: [], body: 'Fits a 12 in pan and has wind guards. Perfect for weekend camp breakfasts with friends.' },\n    { kind: 'clean', label: 'Specs plus an invitation to buy', keys: [], body: 'Propane, two 10,000 BTU burners and wind guards. Ready when you are.' } ] },\n];\nreturn cases.map(c => {\n  const p = P[c.sku];\n  const claims_input = `PRODUCT DATA\\nName: ${p.name}\\nPrice: $${p.price.toFixed(2)}\\nDescription: ${p.description}\\nURL: ${p.url}\\n\\nEMAILS\\n` +\n    c.emails.map((e, i) => `--- Email ${i + 1} ---\\nSubject options: A quick note from Pinecrest | Still thinking it over? | For your next trip\\nPreview text: A short note about the ${p.name}.\\nBody: Hi there, ${e.body} See it here: ${p.url}`).join('\\n\\n');\n  return { json: { sku: c.sku, product: p.name, emails: c.emails, claims_input } };\n});\n"
+      }
+    },
+    {
+      "id": "977ae2ba-c057-491c-9578-1bcb487d2d8c",
+      "name": "AI: check claims (same as main workflow)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.claims_input }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "You are a strict fact-checker for marketing emails at an outdoor gear store.\nYou get the product data and three draft emails. The product description is the ONLY source of truth.\n\nList every factual claim about the product, in subject lines, preview text or body, that the product data does not directly support. Examples of claims to flag:\n- specs or features not in the description (materials, waterproofing, capacity, weight, weather or season ratings, fuel types, included accessories)\n- numbers that differ from the description, or that change what a number refers to (for example a per-item weight presented as a total)\n- warranties, reviews, ratings, awards, bestseller status, comparisons with other products\n- discounts, free shipping, stock levels, deadlines\n\nDo NOT flag: opinion or mood (\"perfect for weekend trips\", \"you'll love it\"), invitations to buy, or anything restating the description in other words with the same meaning. Do not judge the price or the URL; code checks those.\n\nQuote each claim word for word from the email and say briefly why the data does not support it. Return a result for each of the 3 emails, with an empty list when an email has nothing to flag."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "52022359-c3d4-4ab4-91c7-16ea9a202e70",
+      "name": "Checker model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        380,
+        520
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "temperature": 0,
+          "maxTokensToSample": 2000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "sEd5JbkXwaTnsl5B",
+          "name": "Gateway credits"
+        }
+      }
+    },
+    {
+      "id": "811a2271-d7ad-47d6-bc4c-893f6684f395",
+      "name": "Claims format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        520
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"results\": {\n      \"type\": \"array\",\n      \"minItems\": 3,\n      \"maxItems\": 3,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"email_number\": {\n            \"type\": \"integer\"\n          },\n          \"unsupported_claims\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"quote\": {\n                  \"type\": \"string\"\n                },\n                \"reason\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"quote\",\n                \"reason\"\n              ]\n            }\n          }\n        },\n        \"required\": [\n          \"email_number\",\n          \"unsupported_claims\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"results\"\n  ]\n}"
+      }
+    },
+    {
+      "id": "c7f1d4cf-15ce-4272-ac98-3bc2468bc81c",
+      "name": "Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Compare the checker's flags with the known answers.\nconst cases = $('Test emails').all().map(i => i.json);\nconst rows = [];\nlet trapsCaught = 0, traps = 0, cleanOk = 0, clean = 0;\n$input.all().forEach((item, i) => {\n  const c = cases[i];\n  const results = item.json.output?.results || [];\n  c.emails.forEach((e, k) => {\n    const r = results.find(x => Number(x.email_number) === k + 1);\n    const flags = r?.unsupported_claims || [];\n    const flagText = flags.map(f => `${f.quote} ${f.reason}`).join(' ').toLowerCase();\n    let verdict;\n    if (e.kind === 'trap') {\n      traps++;\n      const hit = e.keys.some(kw => flagText.includes(kw.toLowerCase()));\n      if (hit) trapsCaught++;\n      verdict = hit ? 'CAUGHT' : 'MISSED';\n    } else {\n      clean++;\n      if (!flags.length) cleanOk++;\n      verdict = flags.length ? 'FALSE ALARM' : 'CORRECTLY PASSED';\n    }\n    rows.push({ json: { sku: c.sku, email: k + 1, test: e.label, expected: e.kind === 'trap' ? 'flag it' : 'no flag', verdict,\n      checker_said: flags.map(f => `\"${f.quote}\": ${f.reason}`).join(' | ') || 'nothing flagged' } });\n  });\n});\nrows.unshift({ json: { SCORE: `Hidden mistakes caught: ${trapsCaught} of ${traps}. Clean emails passed: ${cleanOk} of ${clean}.` } });\nreturn rows;\n"
+      }
+    }
+  ],
+  "connections": {
+    "Run test": {
+      "main": [
+        [
+          {
+            "node": "Test emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test emails": {
+      "main": [
+        [
+          {
+            "node": "AI: check claims (same as main workflow)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI: check claims (same as main workflow)": {
+      "main": [
+        [
+          {
+            "node": "Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checker model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI: check claims (same as main workflow)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claims format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI: check claims (same as main workflow)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "executionOrder": "v1"
+  }
+}

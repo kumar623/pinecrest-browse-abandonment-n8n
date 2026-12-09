@@ -2,179 +2,267 @@
   "name": "Pinecrest - Browse abandonment emails + QA",
   "nodes": [
     {
-      "parameters": {},
-      "id": "ece72c95-9554-4ab3-947c-ccb0b22c4268",
+      "id": "07d5004a-a1a9-4489-8b53-2449d88bd586",
       "name": "Run workflow",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
         0,
-        200
-      ]
-    },
-    {
-      "parameters": {
-        "httpMethod": "POST",
-        "path": "pinecrest-browse-abandonment",
-        "responseMode": "lastNode",
-        "responseData": "allEntries",
-        "options": {}
-      },
-      "id": "5744d5ff-ff08-4722-808e-9d7704851072",
-      "name": "Webhook: new products",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [
-        0,
-        400
+        300
       ],
-      "webhookId": "7d1c5a2e-pinecrest-browse-abandonment"
+      "parameters": {}
     },
     {
-      "parameters": {
-        "jsCode": "// ============================================================\n// PRODUCT DATA - edit this list to run the workflow on new products.\n// One object per product. Copy these fields from the product sheet.\n// ============================================================\nconst products = [\n  {\n    sku: \"SAMPLE-001\",\n    name: \"Ember Mini Camp Stove\",\n    price: 49.00,\n    url: \"https://pinecrest.example/ember-stove\",\n    description: \"SAMPLE ROW - replace with the real product table from the brief. Ultralight canister stove with piezo igniter. Weighs 3.1 oz. Boils 1L of water in 3.5 minutes.\"\n  }\n];\n\n// Set to true to deliberately break Email 3 (wrong price, missing link,\n// made-up claim) and prove the QA checks catch it. Keep false for real runs.\nconst INJECT_TEST_ERRORS = false;\n\n// If the workflow was started by the webhook with {\"products\":[...]}, use those instead.\nconst body = $input.first().json.body || {};\nconst list = Array.isArray(body.products) && body.products.length ? body.products : products;\nconst inject = body.inject_test_errors !== undefined ? Boolean(body.inject_test_errors) : INJECT_TEST_ERRORS;\n\nreturn list.map(p => ({ json: { ...p, price: Number(p.price), inject_test_errors: inject } }));\n"
-      },
-      "id": "3aa7a14a-ff74-4d94-a1f9-3d1967fbdcd0",
-      "name": "Products",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "2422832c-9ec5-46e3-8c70-3ff1f42a8622",
+      "name": "Read Products tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
       "position": [
         220,
         300
-      ]
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1wjfgQ2hZBxWAaStB0Gn2uYITRWrSD2qDy9ewcOQ2d-k"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Products"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "oS8kYLtRblPdFERI",
+          "name": "Google Sheets account"
+        }
+      }
     },
     {
-      "parameters": {
-        "jsCode": "// Builds the request for the email-writing AI step.\nconst p = $json;\nconst system = `You are the email copywriter for Pinecrest Outdoor, a camping gear store.\nWrite a 3-email browse-abandonment flow for a shopper who viewed a product page but did not add it to the cart.\n\nRules:\n- Use ONLY facts found in the product data. Do not invent specs, materials, awards, warranties, reviews, shipping offers or discounts.\n- If you mention the price, write it exactly as $${p.price.toFixed(2)}.\n- Every email body must contain the exact product URL: ${p.url}\n- Friendly, outdoorsy, concise. Body copy 60-120 words. No emoji in subject lines.\n- Email 1 (sent ~1 hour later): gentle reminder.\n- Email 2 (sent ~1 day later): benefits, using the real specs.\n- Email 3 (sent ~3 days later): last nudge, soft urgency without fake scarcity.\n- Subject lines under 60 characters. Preview text 40-90 characters and must not repeat the subject.\n\nReturn ONLY valid JSON, no markdown fences, in exactly this shape:\n{\"emails\":[{\"email_number\":1,\"send_delay\":\"1 hour\",\"subject_lines\":[\"\",\"\",\"\"],\"preview_text\":\"\",\"body\":\"\"}, ...3 emails]}`;\n\nconst user = `Product data:\n${JSON.stringify({ name: p.name, price: p.price, url: p.url, description: p.description }, null, 2)}`;\n\nreturn [{ json: {\n  product: p,\n  body: {\n    model: \"claude-sonnet-5-5\",\n    max_tokens: 3000,\n    system,\n    messages: [{ role: \"user\", content: user }]\n  }\n}}];\n"
-      },
-      "id": "1a94dcd9-6fad-47b2-891b-97a3d667e92a",
-      "name": "Build writer prompt",
+      "id": "7ec84d31-cb75-4ed7-a58c-fc563af7378a",
+      "name": "Pick ticked products",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         440,
         300
-      ]
+      ],
+      "parameters": {
+        "jsCode": "// Keep only the products ticked in the \"run\" column, and check each row is usable.\nconst rows = $input.all().map(i => i.json);\nconst ticked = rows.filter(r => r.run === true || String(r.run).toUpperCase() === 'TRUE');\nif (!ticked.length) {\n  throw new Error('No product is ticked. In the Products tab, tick the \"run\" box for at least one product, then run again.');\n}\nconst out = [];\nfor (const r of ticked) {\n  const price = Number(String(r.price).replace(/[$,]/g, ''));\n  const problems = [];\n  if (!r.sku) problems.push('sku is empty');\n  if (!r.name) problems.push('name is empty');\n  if (!r.description) problems.push('description is empty');\n  if (!(price > 0)) problems.push(`price \"${r.price}\" is not a number`);\n  if (!/^https?:\\/\\/\\S+$/.test(String(r.url || '').trim())) problems.push(`url \"${r.url}\" is not a web address`);\n  if (problems.length) throw new Error(`Row ${r.sku || r.name || '?'} can't be used: ${problems.join('; ')}. Fix it in the Products tab.`);\n  // Curly braces would confuse the AI prompt templates, so swap them out.\n  const clean = s => String(s).trim().replace(/[{}]/g, m => (m === '{' ? '(' : ')'));\n  out.push({ json: { sku: clean(r.sku), name: clean(r.name), price, description: clean(r.description), url: String(r.url).trim() } });\n}\nreturn out;\n"
+      }
     },
     {
-      "parameters": {
-        "method": "POST",
-        "url": "https://api.anthropic.com/v1/messages",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "anthropicApi",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "anthropic-version",
-              "value": "2023-06-01"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.body) }}",
-        "options": {
-          "timeout": 120000
-        }
-      },
-      "id": "fc785b8a-4a97-40e1-ae63-0383a62b64b5",
+      "id": "f3664992-c4c0-4f64-a296-21dcdfe3af50",
       "name": "AI: write 3 emails",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
       "position": [
         660,
         300
       ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 3000
-    },
-    {
       "parameters": {
-        "jsCode": "// Reads the AI reply and turns it into structured emails.\nconst reply = $json;\nconst product = $('Build writer prompt').item.json.product;\nconst text = (reply.content || []).filter(c => c.type === 'text').map(c => c.text).join('');\nconst cleaned = text.replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\nlet emails;\ntry {\n  emails = JSON.parse(cleaned).emails;\n} catch (e) {\n  throw new Error('The AI did not return valid JSON. Raw reply: ' + text.slice(0, 500));\n}\n\n// Demo mode: break Email 3 on purpose so the checks have something to catch.\nif (product.inject_test_errors && emails[2]) {\n  emails[2].body = emails[2].body.split(product.url).join('[link removed]') +\n    ` Now only $${(product.price - 10).toFixed(2)}, and it's fully waterproof with a lifetime warranty.`;\n}\nreturn [{ json: { product, emails } }];\n"
-      },
-      "id": "0ba26641-4ae1-481c-9030-916b90d36e0c",
-      "name": "Parse emails",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        880,
-        300
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "// RULE-BASED QA: links, prices, structure. No AI here, just code.\nconst { product, emails } = $json;\nconst priceRe = /\\$\\s?(\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)/g;\nconst urlRe = /https?:\\/\\/[^\\s)\"'<>\\]]+/g;\n\nconst checked = emails.map(e => {\n  const issues = [];\n  const allText = [...(e.subject_lines || []), e.preview_text || '', e.body || ''].join('\\n');\n\n  // 1. Link check\n  if (!(e.body || '').includes(product.url)) issues.push(`MISSING LINK: body does not contain ${product.url}`);\n  const urls = (allText.match(urlRe) || []).map(u => u.replace(/[.,;!?]+$/, ''));\n  urls.filter(u => u !== product.url).forEach(u => issues.push(`UNKNOWN LINK: ${u} is not the product URL`));\n\n  // 2. Price check\n  const prices = [...allText.matchAll(priceRe)].map(m => Number(m[1].replace(/,/g, '')));\n  prices.filter(v => Math.abs(v - product.price) > 0.001)\n        .forEach(v => issues.push(`WRONG PRICE: email says $${v.toFixed(2)}, product data says $${product.price.toFixed(2)}`));\n\n  // 3. Structure check\n  if (!Array.isArray(e.subject_lines) || e.subject_lines.length !== 3) issues.push('STRUCTURE: needs exactly 3 subject lines');\n  (e.subject_lines || []).forEach((s, i) => { if (s.length > 60) issues.push(`STRUCTURE: subject line ${i + 1} is ${s.length} chars (max 60)`); });\n  if (!e.preview_text) issues.push('STRUCTURE: preview text is missing');\n  if (!e.body) issues.push('STRUCTURE: body is missing');\n\n  return { ...e, rule_issues: issues, prices_found: prices };\n});\nreturn [{ json: { product, emails: checked } }];\n"
-      },
-      "id": "04e9c316-40d1-4da8-ab75-391e9de21d1c",
-      "name": "Check links & prices",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1100,
-        300
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Builds the request for the AI claim checker. It sees ONLY the product\n// data and the emails, and is told to be strict.\nconst { product, emails } = $json;\nconst system = `You are a strict fact-checker for marketing emails.\nYou get product data and draft emails. List every factual claim in the emails about the product\n(specs, weight, speed, materials, features, warranty, reviews, awards, shipping, discounts, comparisons)\nthat the product data does NOT directly support. Do not flag general opinion or tone\n(\"perfect for weekend trips\", \"you'll love it\"). Do not flag the price or URL; code checks those.\n\nReturn ONLY valid JSON, no markdown fences:\n{\"results\":[{\"email_number\":1,\"unsupported_claims\":[{\"claim\":\"exact quote from email\",\"reason\":\"why the data does not support it\"}]}]}\nInclude all 3 emails, with an empty array when there is nothing to flag.`;\n\nconst user = `PRODUCT DATA:\\n${JSON.stringify({ name: product.name, price: product.price, url: product.url, description: product.description }, null, 2)}\\n\\nEMAILS:\\n` +\n  emails.map(e => `--- Email ${e.email_number} ---\\nSubjects: ${(e.subject_lines || []).join(' | ')}\\nPreview: ${e.preview_text}\\nBody: ${e.body}`).join('\\n\\n');\n\nreturn [{ json: { product, emails, body: { model: \"claude-sonnet-5-5\", max_tokens: 2000, system, messages: [{ role: \"user\", content: user }] } } }];\n"
-      },
-      "id": "1f8c9256-4c18-4663-95d5-9427208e3b87",
-      "name": "Build claims prompt",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1320,
-        300
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://api.anthropic.com/v1/messages",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "anthropicApi",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
+        "promptType": "define",
+        "text": "=Product data:\nSKU: {{ $json.sku }}\nName: {{ $json.name }}\nPrice: ${{ $json.price.toFixed(2) }}\nDescription: {{ $json.description }}\nProduct URL: {{ $json.url }}\n\nWrite the 3-email flow for this product.",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
             {
-              "name": "anthropic-version",
-              "value": "2023-06-01"
+              "type": "SystemMessagePromptTemplate",
+              "message": "You are the email copywriter for Pinecrest Outdoor, an online camping gear store.\nYou write browse-abandonment emails: the shopper looked at one product page and left without adding it to the cart.\n\nWrite a flow of exactly 3 emails:\n- Email 1, sent about 1 hour later: a friendly reminder of the product they looked at.\n- Email 2, sent about 1 day later: the benefits, built only on the real specs.\n- Email 3, sent about 3 days later: a last, low-pressure nudge.\n\nFor each email give exactly 3 subject line options (each under 60 characters, no emoji, each a different angle),\none preview text (40 to 110 characters, adds to the subject rather than repeating it),\nand body copy (60 to 130 words, plain text, short paragraphs, ending with a call to action line that contains the product URL).\n\nHard rules:\n1. Use only facts stated in the product data. Never add specs, materials, capacity, weather ratings, warranty, reviews, awards, comparisons, stock levels, shipping offers or discounts.\n2. If you mention the price, write it exactly as given, with a dollar sign and two decimals.\n3. Put the exact product URL in every email body, unchanged, and use no other links.\n4. Friendly and outdoorsy, never pushy. No fake urgency such as \"only 2 left\" or \"sale ends tonight\".\n5. Do not use placeholders such as a first name tag; open with a general greeting."
             }
           ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.body) }}",
-        "options": {
-          "timeout": 120000
         }
-      },
-      "id": "3a833dd0-c266-4602-9af5-a6cb1342358e",
-      "name": "AI: check claims",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1540,
-        300
-      ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 3000
+      }
     },
     {
+      "id": "c2d6902f-fd0e-47bc-87b9-2dcb3ad235fa",
+      "name": "Writer model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        600,
+        520
+      ],
       "parameters": {
-        "jsCode": "// Final report: one row per email with PASS / FAIL and every reason.\nconst { product, emails } = $('Build claims prompt').item.json;\nconst text = ($json.content || []).filter(c => c.type === 'text').map(c => c.text).join('');\nlet results = [];\nlet checkerError = null;\ntry {\n  results = JSON.parse(text.replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim()).results || [];\n} catch (e) {\n  checkerError = 'Claim checker reply was not valid JSON, so claims were not verified.';\n}\n\nreturn emails.map(e => {\n  const r = results.find(x => Number(x.email_number) === Number(e.email_number));\n  const claims = (r?.unsupported_claims || []).map(c => `UNSUPPORTED CLAIM: \"${c.claim}\" (${c.reason})`);\n  const issues = [...e.rule_issues, ...claims, ...(checkerError ? [checkerError] : [])];\n  const s = e.subject_lines || [];\n  return { json: {\n    status: issues.length ? 'FAIL' : 'PASS',\n    product: product.name,\n    email_number: e.email_number,\n    send_delay: e.send_delay,\n    subject_1: s[0], subject_2: s[1], subject_3: s[2],\n    preview_text: e.preview_text,\n    body: e.body,\n    issue_count: issues.length,\n    issues: issues.join('\\n') || 'None'\n  }};\n});\n"
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokensToSample": 4000
+        }
       },
-      "id": "31e2073a-667c-46fb-ac70-518175b6daf1",
-      "name": "QA report",
+      "credentials": {
+        "anthropicApi": {
+          "id": "sEd5JbkXwaTnsl5B",
+          "name": "Gateway credits"
+        }
+      }
+    },
+    {
+      "id": "0be86899-e082-43fa-9765-680fc0b3e9fe",
+      "name": "Email format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        780,
+        520
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"emails\": {\n      \"type\": \"array\",\n      \"minItems\": 3,\n      \"maxItems\": 3,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"email_number\": {\n            \"type\": \"integer\"\n          },\n          \"send_timing\": {\n            \"type\": \"string\"\n          },\n          \"subject_lines\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"string\"\n            },\n            \"minItems\": 3,\n            \"maxItems\": 3\n          },\n          \"preview_text\": {\n            \"type\": \"string\"\n          },\n          \"body\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"email_number\",\n          \"send_timing\",\n          \"subject_lines\",\n          \"preview_text\",\n          \"body\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"emails\"\n  ]\n}"
+      }
+    },
+    {
+      "id": "18f1eb01-d00c-434b-b771-8b9bf5f1ca14",
+      "name": "Test mode (off)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1760,
+        1000,
         300
-      ]
+      ],
+      "parameters": {
+        "jsCode": "// TEST MODE: set to true to plant mistakes in Email 3 (wrong price, link removed,\n// made-up claims) and prove the QA catches them. Keep false for real runs.\nconst PLANT_TEST_ERRORS = false;\n\nconst products = $('Pick ticked products').all().map(i => i.json);\nreturn $input.all().map((item, i) => {\n  const product = products[i];\n  const emails = JSON.parse(JSON.stringify(item.json.output.emails));\n  if (PLANT_TEST_ERRORS && emails[2]) {\n    emails[2].body = emails[2].body.split(product.url).join('[link removed]') +\n      ` Today only $${(product.price - 10).toFixed(2)}, and it's fully waterproof with a lifetime warranty.`;\n  }\n  return { json: { product, emails, test_mode: PLANT_TEST_ERRORS } };\n});\n"
+      }
+    },
+    {
+      "id": "304f1bb2-3273-4f44-aae6-746dda2ec798",
+      "name": "Check links, prices & lengths",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// RULE CHECKS (plain code, no AI): links, prices, completeness, lengths.\nconst priceRe = /\\$\\s?(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)/g;\n// Also catch prices written without a $ sign: \"49 dollars\", \"USD 49\", \"49.00 USD\".\nconst wordPriceRe = /(?:USD|US\\$)\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)|(\\d[\\d,]*(?:\\.\\d{1,2})?)\\s?(?:dollars?|bucks|USD)\\b/gi;\nconst urlRe = /(?:https?:\\/\\/|www\\.)[^\\s)\"'<>\\]]+/gi;\n\nreturn $input.all().map(item => {\n  const { product, emails, test_mode } = item.json;\n  const checked = emails.map(e => {\n    const fail = [], warn = [];\n    const subjects = Array.isArray(e.subject_lines) ? e.subject_lines : [];\n    const all = [...subjects, e.preview_text || '', e.body || ''].join('\\n');\n\n    // Links\n    if (!(e.body || '').includes(product.url)) fail.push(`MISSING LINK: the body does not contain ${product.url}`);\n    for (const u of (all.match(urlRe) || []).map(x => x.replace(/[.,;:!?]+$/, ''))) {\n      if (u !== product.url) fail.push(`WRONG LINK: ${u} is not this product's URL`);\n    }\n    // Prices\n    const found = [...all.matchAll(priceRe)].map(m => m[1])\n      .concat([...all.matchAll(wordPriceRe)].map(m => m[1] || m[2]));\n    for (const raw of found) {\n      const v = Number(raw.replace(/,/g, ''));\n      if (Math.abs(v - product.price) > 0.001) fail.push(`WRONG PRICE: email says $${v.toFixed(2)}, product data says $${product.price.toFixed(2)}`);\n    }\n    // Completeness\n    if (subjects.length !== 3) fail.push(`MISSING PART: ${subjects.length} subject lines, needs 3`);\n    if (!String(e.preview_text || '').trim()) fail.push('MISSING PART: no preview text');\n    if (!String(e.body || '').trim()) fail.push('MISSING PART: no body copy');\n    // Lengths (warnings: worth a look, not wrong)\n    subjects.forEach((s, i) => { if (s.length > 60) warn.push(`LENGTH: subject ${i + 1} is ${s.length} characters (aim for 60 or fewer)`); });\n    const pv = String(e.preview_text || '').length;\n    if (pv && (pv < 30 || pv > 140)) warn.push(`LENGTH: preview text is ${pv} characters (aim for 30-140)`);\n    const words = String(e.body || '').split(/\\s+/).filter(Boolean).length;\n    if (words && (words < 40 || words > 180)) warn.push(`LENGTH: body is ${words} words (aim for 40-180)`);\n    return { ...e, rule_fails: fail, rule_warnings: warn };\n  });\n\n  // Text for the AI claim checker. Braces swapped out so the prompt template stays valid.\n  const safe = s => String(s || '').replace(/[{}]/g, m => (m === '{' ? '(' : ')'));\n  const claims_input = `PRODUCT DATA\nName: ${product.name}\nPrice: $${product.price.toFixed(2)}\nDescription: ${product.description}\nURL: ${product.url}\n\nEMAILS\n` + checked.map(e => `--- Email ${e.email_number} ---\nSubject options: ${safe((e.subject_lines || []).join(' | '))}\nPreview text: ${safe(e.preview_text)}\nBody: ${safe(e.body)}`).join('\\n\\n');\n\n  return { json: { product, emails: checked, test_mode, claims_input } };\n});\n"
+      }
+    },
+    {
+      "id": "8616b53b-255d-465d-b524-aa50b06d9466",
+      "name": "AI: check claims",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [
+        1440,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.claims_input }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "You are a strict fact-checker for marketing emails at an outdoor gear store.\nYou get the product data and three draft emails. The product description is the ONLY source of truth.\n\nList every factual claim about the product, in subject lines, preview text or body, that the product data does not directly support. Examples of claims to flag:\n- specs or features not in the description (materials, waterproofing, capacity, weight, weather or season ratings, fuel types, included accessories)\n- numbers that differ from the description, or that change what a number refers to (for example a per-item weight presented as a total)\n- warranties, reviews, ratings, awards, bestseller status, comparisons with other products\n- discounts, free shipping, stock levels, deadlines\n\nDo NOT flag: opinion or mood (\"perfect for weekend trips\", \"you'll love it\"), invitations to buy, or anything restating the description in other words with the same meaning. Do not judge the price or the URL; code checks those.\n\nQuote each claim word for word from the email and say briefly why the data does not support it. Return a result for each of the 3 emails, with an empty list when an email has nothing to flag."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "aeb24945-c70e-485d-9903-abfa0939f3c1",
+      "name": "Checker model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        1380,
+        520
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "temperature": 0,
+          "maxTokensToSample": 2000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "sEd5JbkXwaTnsl5B",
+          "name": "Gateway credits"
+        }
+      }
+    },
+    {
+      "id": "44921523-a5b0-4e10-be58-0612897c532f",
+      "name": "Claims format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1560,
+        520
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"results\": {\n      \"type\": \"array\",\n      \"minItems\": 3,\n      \"maxItems\": 3,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"email_number\": {\n            \"type\": \"integer\"\n          },\n          \"unsupported_claims\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"quote\": {\n                  \"type\": \"string\"\n                },\n                \"reason\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"quote\",\n                \"reason\"\n              ]\n            }\n          }\n        },\n        \"required\": [\n          \"email_number\",\n          \"unsupported_claims\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"results\"\n  ]\n}"
+      }
+    },
+    {
+      "id": "190a6e2b-1110-49c1-86ba-2af787aa164d",
+      "name": "Build QA report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// One row per email: FAIL if anything is wrong, WARN for length notes only, PASS otherwise.\nconst checked = $('Check links, prices & lengths').all().map(i => i.json);\nconst runAt = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';\nconst rows = [];\n$input.all().forEach((item, i) => {\n  const { product, emails, test_mode } = checked[i];\n  const results = item.json.output?.results || [];\n  for (const e of emails) {\n    const r = results.find(x => Number(x.email_number) === Number(e.email_number));\n    const claims = (r?.unsupported_claims || []).map(c => `UNSUPPORTED CLAIM: \"${c.quote}\" (${c.reason})`);\n    const fails = [...e.rule_fails, ...claims];\n    if (!r) fails.push('CLAIM CHECK MISSING: the checker returned no result for this email, so review it by hand');\n    const status = fails.length ? 'FAIL' : (e.rule_warnings.length ? 'WARN' : 'PASS');\n    rows.push({ json: {\n      run_at: runAt + (test_mode ? ' (TEST MODE)' : ''),\n      sku: product.sku,\n      product: product.name,\n      email_number: e.email_number,\n      send_timing: e.send_timing,\n      status,\n      issue_count: fails.length + e.rule_warnings.length,\n      issues: [...fails, ...e.rule_warnings].join('\\n') || 'None',\n      subject_1: e.subject_lines[0] || '',\n      subject_2: e.subject_lines[1] || '',\n      subject_3: e.subject_lines[2] || '',\n      preview_text: e.preview_text,\n      body: e.body,\n      price: product.price.toFixed(2),\n      url: product.url\n    }});\n  }\n});\nreturn rows;\n"
+      }
+    },
+    {
+      "id": "4c633aae-586d-4732-bb26-397371b611a3",
+      "name": "Write to QA report tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2000,
+        300
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1wjfgQ2hZBxWAaStB0Gn2uYITRWrSD2qDy9ewcOQ2d-k"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "QA report"
+        },
+        "options": {},
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "oS8kYLtRblPdFERI",
+          "name": "Google Sheets account"
+        }
+      }
     }
   ],
   "connections": {
@@ -182,25 +270,25 @@
       "main": [
         [
           {
-            "node": "Products",
+            "node": "Read Products tab",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Products": {
+    "Read Products tab": {
       "main": [
         [
           {
-            "node": "Build writer prompt",
+            "node": "Pick ticked products",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Build writer prompt": {
+    "Pick ticked products": {
       "main": [
         [
           {
@@ -215,36 +303,25 @@
       "main": [
         [
           {
-            "node": "Parse emails",
+            "node": "Test mode (off)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Parse emails": {
+    "Test mode (off)": {
       "main": [
         [
           {
-            "node": "Check links & prices",
+            "node": "Check links, prices & lengths",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Check links & prices": {
-      "main": [
-        [
-          {
-            "node": "Build claims prompt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Build claims prompt": {
+    "Check links, prices & lengths": {
       "main": [
         [
           {
@@ -259,19 +336,63 @@
       "main": [
         [
           {
-            "node": "QA report",
+            "node": "Build QA report",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Webhook: new products": {
+    "Build QA report": {
       "main": [
         [
           {
-            "node": "Products",
+            "node": "Write to QA report tab",
             "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Writer model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI: write 3 emails",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI: write 3 emails",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checker model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI: check claims",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claims format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI: check claims",
+            "type": "ai_outputParser",
             "index": 0
           }
         ]
@@ -279,7 +400,7 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
-  },
-  "pinData": {}
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  }
 }

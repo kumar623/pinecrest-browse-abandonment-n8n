@@ -1,46 +1,66 @@
 # Pinecrest Outdoor: browse-abandonment emails with automatic QA
 
-An n8n workflow that takes a product and writes a 3-email "you looked at this but didn't buy" flow. Each email gets 3 subject lines, preview text and body copy. The workflow then checks its own output before anyone sends it.
+An n8n workflow that takes any product row from a Google Sheet and writes a 3-email browse-abandonment flow. Each email has 3 subject lines, preview text and body copy. Before anyone sees the emails, the workflow checks them for missing links, wrong prices and claims the product description doesn't support, and writes a PASS / WARN / FAIL report back to the sheet.
 
 ## How it works
 
 ```
-Run workflow / Webhook → Products → AI: write 3 emails → Parse emails
-→ Check links & prices (code) → AI: check claims → QA report (PASS / FAIL per email)
+Google Sheet "Products" tab (tick the products to run)
+   ↓
+Read Products tab → Pick ticked products (stops with a clear message if a row is broken)
+   ↓
+AI: write 3 emails          Claude Sonnet, "facts only" rules, structured output
+   ↓                        (exactly 3 emails × 3 subject lines + preview text + body)
+Test mode (off)             set to true to plant mistakes and prove the QA works
+   ↓
+Check links, prices & lengths     plain code, no AI
+   ↓
+AI: check claims            a second AI that sees only the product data and the emails
+   ↓
+Build QA report → Google Sheet "QA report" tab (one row per email)
 ```
 
-| Check | How | Catches |
+| Check | Done by | Result if it fails |
 |---|---|---|
-| Missing link | Code | Body without the exact product URL, or any other URL |
-| Wrong price | Code | Any `$` amount that doesn't match the product price |
-| Structure | Code | Not exactly 3 subject lines, subject over 60 characters, missing preview text or body |
-| Unsupported claims | Second AI call, which sees only the product data and the emails | Specs, features, warranties or offers the product description doesn't back up |
+| Product URL missing from the body, or any other link present | Code | FAIL |
+| A price that doesn't match the sheet (`$45`, `USD 45`, `45.00 USD`) | Code | FAIL |
+| Fewer than 3 subject lines, or no preview text or body | Code and structured output | FAIL |
+| A claim the description doesn't support (specs, features, warranty, discounts, deadlines…) | Second AI call | FAIL, with the exact quote and the reason |
+| Subject over 60 characters, preview outside 30–140 characters, body outside 40–180 words | Code | WARN |
 
-## Setup (about 5 minutes)
+**Why code for some checks and AI for others:** links and prices are yes/no facts, and code gets them right every time. Whether a sentence is a supported claim or harmless opinion takes judgement, so a separate AI call handles that, and it must quote what it flags so a person can verify it quickly.
 
-1. In n8n, click **⋯ → Import from URL** and paste:
-   `https://raw.githubusercontent.com/kumar623/pinecrest-browse-abandonment-n8n/main/workflow/pinecrest-browse-abandonment.json`
-   (Or download that file and drag it onto the n8n canvas.)
-2. Open **AI: write 3 emails** → Credential → **Create new** → *Anthropic* → paste your API key → Save.
-   Pick the same credential in **AI: check claims**.
-3. Click **Test workflow**.
+## Results (see `results/`)
+
+| Test | Result |
+|---|---|
+| All 5 products from the brief (`results/run-all-5-products.csv`) | 15 of 15 emails PASS; reviewed by hand, and every fact matches the product data |
+| Test mode: wrong price, link removed, fake claims planted in Email 3 (`results/run-test-mode-planted-errors.csv`) | Email 3 FAIL on all of them: missing link, wrong price, "Today only", "fully waterproof", "lifetime warranty" |
+| Claim checker against 8 subtle hidden mistakes and 7 clean emails (`results/qa-checker-test.md`) | **8 of 8 caught, 7 of 7 clean emails passed** (no false alarms) |
+
+## Files
+
+| File | What it is |
+|---|---|
+| `workflow/pinecrest-browse-abandonment.json` | The main workflow |
+| `workflow/qa-checker-test.json` | A test bench for the claim checker (hidden mistakes plus clean controls, with a score) |
+| `data/products.csv` | The product list from the brief |
+| `results/` | Outputs from the test runs above |
+| `SOP.md` | One-page guide for running it without technical help |
+
+## Set it up on your own n8n (about 10 minutes)
+
+1. **Sheet:** create a Google Sheet with two tabs.
+   - `Products`: import `data/products.csv` and add a column `run`, formatted as tick boxes (Insert → Checkbox).
+   - `QA report`: put these headers in row 1: `run_at, sku, product, email_number, send_timing, status, issue_count, issues, subject_1, subject_2, subject_3, preview_text, body, price, url`
+2. **Import:** in n8n, choose **⋯ → Import from file** and pick `workflow/pinecrest-browse-abandonment.json`.
+3. **Credentials:**
+   - Open **Writer model** and **Checker model** and choose your Anthropic credential.
+   - Open **Read Products tab** and **Write to QA report tab**, choose your Google Sheets credential, and choose your sheet in the **Document** field.
+4. Tick a product in the sheet and click **Test workflow**.
+
+The workflow uses `claude-sonnet-5-5` for both AI steps. To change the model, open **Writer model** or **Checker model**.
 
 ## Run it on new data
 
-**Option A (in n8n):** open the **Products** node and edit the `products` list.
-
-**Option B (webhook):** switch the workflow on, then POST a new product list. The response is the QA report.
-
-```bash
-curl -X POST https://YOUR-N8N/webhook/pinecrest-browse-abandonment \
-  -H "Content-Type: application/json" \
-  -d '{"products":[{"name":"...","price":49.00,"url":"https://...","description":"..."}]}'
-```
-
-Either way, each product needs `name`, `price`, `url` and `description`. Each product you add gets its own 3 emails and QA report.
-
-To prove the checks work, set `INJECT_TEST_ERRORS = true` in **Products**. Email 3 then gets a wrong price, loses its link and gains a made-up claim, and the report marks it **FAIL**.
-
-## Output
-
-**QA report** returns one row per email with these fields: `status`, `subject_1..3`, `preview_text`, `body`, `issue_count`, `issues`.
+Add a row to the `Products` tab (sku, name, price, description, url), tick `run`, and click **Test workflow**. Untick products you don't want to run. No node needs editing. See `SOP.md`.

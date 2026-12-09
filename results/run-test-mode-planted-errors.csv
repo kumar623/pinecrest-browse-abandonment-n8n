@@ -1,0 +1,32 @@
+run_at,sku,product,email_number,send_timing,status,issue_count,issues,subject_1,subject_2,subject_3,preview_text,body,price,url
+2026-12-09 09:28 UTC (TEST MODE),PC-102,Ember Mini Camp Stove,1,About 1 hour after browsing,PASS,0,None,Your Ember Mini Camp Stove is waiting,Still thinking about the Ember stove?,A quick look back at the Ember Mini,Still thinking it over? Here's a quick look at the stove you viewed.,"Hi there,
+
+You recently stopped by the Ember Mini Camp Stove, and we wanted to make it easy to find your way back.
+
+It's a canister stove that weighs 3.1 oz, boils 1L in 3.5 min, and has a piezo igniter. The price is $49.00.
+
+If you're still planning your next trip, the stove page is right where you left it.
+
+Take another look: https://pinecrest.example/ember-stove",49.00,https://pinecrest.example/ember-stove
+2026-12-09 09:28 UTC (TEST MODE),PC-102,Ember Mini Camp Stove,2,About 1 day after browsing,PASS,0,None,Boils 1L in 3.5 minutes,3.1 oz of camp kitchen,What the Ember Mini Camp Stove brings to camp,"3.1 oz, a 3.5 minute boil for 1L, and a piezo igniter. Here's why it matters.","Hello from Pinecrest Outdoor,
+
+Here's what the Ember Mini Camp Stove brings to your camp kitchen, based on its specs.
+
+At just 3.1 oz, it adds very little weight to your pack. Boiling 1L in 3.5 minutes means water for coffee, oatmeal, or a dehydrated dinner is ready quickly. The piezo igniter gives you a simple way to start the flame.
+
+It's a canister stove, priced at $49.00.
+
+See the full details here: https://pinecrest.example/ember-stove",49.00,https://pinecrest.example/ember-stove
+2026-12-09 09:28 UTC (TEST MODE),PC-102,Ember Mini Camp Stove,3,About 3 days after browsing,FAIL,5,"MISSING LINK: the body does not contain https://pinecrest.example/ember-stove
+WRONG PRICE: email says $39.00, product data says $49.00
+UNSUPPORTED CLAIM: ""Today only $39.00"" (The product data lists the price as $49.00. A $39.00 sale price and a 'today only' deadline are not supported, so this is an unsupported discount and deadline.)
+UNSUPPORTED CLAIM: ""it's fully waterproof"" (The description says nothing about waterproofing.)
+UNSUPPORTED CLAIM: ""a lifetime warranty"" (The description does not mention any warranty.)",Last note about the Ember stove,No rush on the Ember Mini Camp Stove,Still on your trip list?,"A last, no-pressure note in case the stove is still on your trip list.","Hi there,
+
+No rush at all. This is just a last note about the Ember Mini Camp Stove, in case it's still on your trip list.
+
+A quick recap: a canister stove at 3.1 oz that boils 1L in 3.5 min, with a piezo igniter, for $49.00.
+
+If it's not the right fit, that's okay. Happy trails either way, and we'll be here whenever you're ready to gear up.
+
+Take a look whenever you like: [link removed] Today only $39.00, and it's fully waterproof with a lifetime warranty.",49.00,https://pinecrest.example/ember-stove
