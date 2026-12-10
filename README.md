@@ -47,6 +47,7 @@ Build QA report → Google Sheet "QA report" tab (one row per email)
 | `data/products.csv` | The product list from the brief |
 | `results/` | Outputs from the test runs above |
 | `SOP.md` | One-page guide for running it without technical help |
+| `ANSWERS.md` | The three short answers (where it goes wrong, time saved, what's next) |
 
 ## Set it up on your own n8n (about 10 minutes)
 

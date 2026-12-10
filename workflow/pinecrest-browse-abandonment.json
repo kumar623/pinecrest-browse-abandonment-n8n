@@ -2,7 +2,7 @@
   "name": "Pinecrest - Browse abandonment emails + QA",
   "nodes": [
     {
-      "id": "28dbc504-b647-4db9-b2b6-2d85b60e4288",
+      "id": "bf8589c3-f9f9-4dcf-a140-0f9d6b0bf450",
       "name": "Run workflow",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -13,7 +13,7 @@
       "parameters": {}
     },
     {
-      "id": "751bb949-2ef2-4b87-a018-a4458524a971",
+      "id": "638f988d-ac4f-4c39-bb19-6c5dd0fdfa94",
       "name": "Read Products tab",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -43,7 +43,7 @@
       }
     },
     {
-      "id": "5545ca9d-138e-4c18-ab6e-0c57c64c1b99",
+      "id": "98cacc5e-d260-4bd0-8c99-96f708c28449",
       "name": "Pick ticked products",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -56,7 +56,7 @@
       }
     },
     {
-      "id": "80e8637b-c348-4a99-ad7d-ceb9e313bc05",
+      "id": "93d9a346-757a-4a5e-842f-96b9c93aba19",
       "name": "AI: write 3 emails",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
@@ -82,7 +82,7 @@
       }
     },
     {
-      "id": "3ba9cadc-52a8-4289-a815-428003bc4eaa",
+      "id": "83927584-32fb-46a1-b03b-74bad3abf919",
       "name": "Writer model",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.6,
@@ -109,7 +109,7 @@
       }
     },
     {
-      "id": "70377f80-5ada-4e72-9cad-d45c5d9ad91e",
+      "id": "6efc2dd0-396d-4fe0-b7c3-fbe5c017c0a6",
       "name": "Email format",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
@@ -123,7 +123,7 @@
       }
     },
     {
-      "id": "72179e4a-8b4d-400d-b835-c6b618e4acd0",
+      "id": "f2de23d7-3630-4365-8238-6b429c0fb5f1",
       "name": "Test mode",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -136,7 +136,7 @@
       }
     },
     {
-      "id": "c3c435dc-9a19-4371-ad03-b966ad2cb5d0",
+      "id": "81c7464f-0c8a-44b0-a743-df0cc66ace05",
       "name": "Check links, prices & lengths",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -149,7 +149,7 @@
       }
     },
     {
-      "id": "869c41f3-6b49-43d1-96c2-e58a3a8fe1a3",
+      "id": "ab15a1aa-6c91-4b8c-be61-17e84a82f3a8",
       "name": "AI: check claims",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
@@ -168,14 +168,14 @@
           "messageValues": [
             {
               "type": "SystemMessagePromptTemplate",
-              "message": "You are a strict fact-checker for marketing emails at an outdoor gear store.\nYou get the product data and three draft emails. The product description is the ONLY source of truth.\n\nList every factual claim about the product, in subject lines, preview text or body, that the product data does not directly support. Examples of claims to flag:\n- specs or features not in the description (materials, waterproofing, capacity, weight, weather or season ratings, fuel types, included accessories)\n- numbers that differ from the description, or that change what a number refers to (for example a per-item weight presented as a total)\n- warranties, reviews, ratings, awards, bestseller status, comparisons with other products\n- discounts, free shipping, stock levels, deadlines\n\nDo NOT flag: opinion or mood (\"perfect for weekend trips\", \"you'll love it\"), invitations to buy, or anything restating the description in other words with the same meaning. Do not judge the price or the URL; code checks those.\n\nQuote each claim word for word from the email and say briefly why the data does not support it. Return a result for each of the 3 emails, with an empty list when an email has nothing to flag."
+              "message": "You are a strict fact-checker for marketing emails at an outdoor gear store.\nYou get the product data and three draft emails. The product description is the ONLY source of truth.\n\nList every factual claim about the product, in subject lines, preview text or body, that the product data does not directly support. Examples of claims to flag:\n- specs or features not in the description (materials, waterproofing, capacity, weight, weather or season ratings, fuel types, included accessories)\n- numbers that differ from the description, or that change what a number refers to (for example a per-item weight presented as a total)\n- warranties, reviews, ratings, awards, bestseller status, comparisons with other products\n- discounts, free shipping, stock levels, deadlines\n\nDo NOT flag: opinion or mood (\"perfect for weekend trips\", \"you'll love it\"), invitations to buy, or anything restating the description in other words with the same meaning. Do not judge the price or the URL; code checks those.\n\nOnly list a claim once you have concluded the data does NOT support it. If you consider a sentence and decide it is fine (it restates the data, or it is opinion), leave it out completely; do not list it with a note saying it can be ignored.\nFor each claim you list: quote it word for word, say briefly why the data does not support it, and set unsupported to true. Return a result for each of the 3 emails, with an empty list when an email has nothing to flag."
             }
           ]
         }
       }
     },
     {
-      "id": "a7a46d77-61a6-49c5-981d-fde20ba222ae",
+      "id": "f3e17040-58cf-485b-b755-a90c5fb3bf05",
       "name": "Checker model",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.6,
@@ -202,7 +202,7 @@
       }
     },
     {
-      "id": "e7002755-384b-40f4-bf97-d2ca388efe91",
+      "id": "fcf4e99f-ae52-41ca-8e11-cd292ec06650",
       "name": "Claims format",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
@@ -212,11 +212,11 @@
       ],
       "parameters": {
         "schemaType": "manual",
-        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"results\": {\n      \"type\": \"array\",\n      \"minItems\": 3,\n      \"maxItems\": 3,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"email_number\": {\n            \"type\": \"integer\"\n          },\n          \"unsupported_claims\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"quote\": {\n                  \"type\": \"string\"\n                },\n                \"reason\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"quote\",\n                \"reason\"\n              ]\n            }\n          }\n        },\n        \"required\": [\n          \"email_number\",\n          \"unsupported_claims\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"results\"\n  ]\n}"
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"results\": {\n      \"type\": \"array\",\n      \"minItems\": 3,\n      \"maxItems\": 3,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"email_number\": {\n            \"type\": \"integer\"\n          },\n          \"unsupported_claims\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"quote\": {\n                  \"type\": \"string\"\n                },\n                \"reason\": {\n                  \"type\": \"string\"\n                },\n                \"unsupported\": {\n                  \"type\": \"boolean\"\n                }\n              },\n              \"required\": [\n                \"quote\",\n                \"reason\",\n                \"unsupported\"\n              ]\n            }\n          }\n        },\n        \"required\": [\n          \"email_number\",\n          \"unsupported_claims\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"results\"\n  ]\n}"
       }
     },
     {
-      "id": "db466707-0327-4eeb-bc3e-8624be5c6356",
+      "id": "2defc36a-6965-48b4-bc32-7860f4ce0ee4",
       "name": "Build QA report",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -225,11 +225,11 @@
         300
       ],
       "parameters": {
-        "jsCode": "// One row per email: FAIL if anything is wrong, WARN for length notes only, PASS otherwise.\nconst checked = $('Check links, prices & lengths').all().map(i => i.json);\nconst runAt = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';\nconst rows = [];\n$input.all().forEach((item, i) => {\n  const { product, emails, test_mode } = checked[i];\n  const results = item.json.output?.results || [];\n  for (const e of emails) {\n    const r = results.find(x => Number(x.email_number) === Number(e.email_number));\n    const claims = (r?.unsupported_claims || []).map(c => `UNSUPPORTED CLAIM: \"${c.quote}\" (${c.reason})`);\n    const fails = [...e.rule_fails, ...claims];\n    if (!r) fails.push('CLAIM CHECK MISSING: the checker returned no result for this email, so review it by hand');\n    const status = fails.length ? 'FAIL' : (e.rule_warnings.length ? 'WARN' : 'PASS');\n    const sendAt = { 1: 'after 1 hour', 2: 'after 1 day', 3: 'after 3 days' }[Number(e.email_number)] || e.send_timing;\n    rows.push({ json: {\n      run_at: runAt + (test_mode ? ' (TEST MODE)' : ''),\n      product: `${product.name} (${product.sku})`,\n      email: Number(e.email_number),\n      send_at: sendAt,\n      status,\n      issues: [...fails, ...e.rule_warnings].join('\\n') || 'None',\n      subject_lines: (e.subject_lines || []).map((x, n) => `${n + 1}. ${x}`).join('\\n'),\n      preview_text: e.preview_text,\n      body: e.body\n    }});\n  }\n});\nreturn rows;\n"
+        "jsCode": "// One row per email: FAIL if anything is wrong, WARN for length notes only, PASS otherwise.\nconst checked = $('Check links, prices & lengths').all().map(i => i.json);\nconst runAt = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';\nconst rows = [];\n$input.all().forEach((item, i) => {\n  const { product, emails, test_mode } = checked[i];\n  const results = item.json.output?.results || [];\n  for (const e of emails) {\n    const r = results.find(x => Number(x.email_number) === Number(e.email_number));\n    // Keep only claims the checker itself marked as unsupported (drops \"this is fine\" notes).\n    const claims = (r?.unsupported_claims || []).filter(c => c.unsupported !== false).map(c => `UNSUPPORTED CLAIM: \"${c.quote}\" (${c.reason})`);\n    const fails = [...e.rule_fails, ...claims];\n    if (!r) fails.push('CLAIM CHECK MISSING: the checker returned no result for this email, so review it by hand');\n    const status = fails.length ? 'FAIL' : (e.rule_warnings.length ? 'WARN' : 'PASS');\n    const sendAt = { 1: 'after 1 hour', 2: 'after 1 day', 3: 'after 3 days' }[Number(e.email_number)] || e.send_timing;\n    rows.push({ json: {\n      run_at: runAt + (test_mode ? ' (TEST MODE)' : ''),\n      product: `${product.name} (${product.sku})`,\n      email: Number(e.email_number),\n      send_at: sendAt,\n      status,\n      issues: [...fails, ...e.rule_warnings].join('\\n') || 'None',\n      subject_lines: (e.subject_lines || []).map((x, n) => `${n + 1}. ${x}`).join('\\n'),\n      preview_text: e.preview_text,\n      body: e.body\n    }});\n  }\n});\nreturn rows;\n"
       }
     },
     {
-      "id": "37da3df7-bda8-4d2c-8e80-eeeaa3c42a6a",
+      "id": "ee7137a5-5841-4727-b9cb-b91e91fc4e33",
       "name": "Write to QA report tab",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,

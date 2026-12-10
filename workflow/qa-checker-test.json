@@ -2,7 +2,7 @@
   "name": "Pinecrest - QA checker test (8 hidden mistakes)",
   "nodes": [
     {
-      "id": "b67a263a-11fe-49b2-a6bd-52a5a8c47ce2",
+      "id": "20c97102-2e7d-41ce-a769-40eb30172525",
       "name": "Run test",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -13,7 +13,7 @@
       "parameters": {}
     },
     {
-      "id": "cb79eb16-f0ae-4552-8fd2-09746e5d319b",
+      "id": "d084d25c-f41c-425f-93ed-c8a56972ab14",
       "name": "Test emails",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -26,7 +26,7 @@
       }
     },
     {
-      "id": "5196e32d-a697-4f99-b815-0d0c795c0003",
+      "id": "cd99f3ac-7e58-4d91-b428-e572b4d0caba",
       "name": "AI: check claims (same as main workflow)",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
@@ -45,14 +45,14 @@
           "messageValues": [
             {
               "type": "SystemMessagePromptTemplate",
-              "message": "You are a strict fact-checker for marketing emails at an outdoor gear store.\nYou get the product data and three draft emails. The product description is the ONLY source of truth.\n\nList every factual claim about the product, in subject lines, preview text or body, that the product data does not directly support. Examples of claims to flag:\n- specs or features not in the description (materials, waterproofing, capacity, weight, weather or season ratings, fuel types, included accessories)\n- numbers that differ from the description, or that change what a number refers to (for example a per-item weight presented as a total)\n- warranties, reviews, ratings, awards, bestseller status, comparisons with other products\n- discounts, free shipping, stock levels, deadlines\n\nDo NOT flag: opinion or mood (\"perfect for weekend trips\", \"you'll love it\"), invitations to buy, or anything restating the description in other words with the same meaning. Do not judge the price or the URL; code checks those.\n\nQuote each claim word for word from the email and say briefly why the data does not support it. Return a result for each of the 3 emails, with an empty list when an email has nothing to flag."
+              "message": "You are a strict fact-checker for marketing emails at an outdoor gear store.\nYou get the product data and three draft emails. The product description is the ONLY source of truth.\n\nList every factual claim about the product, in subject lines, preview text or body, that the product data does not directly support. Examples of claims to flag:\n- specs or features not in the description (materials, waterproofing, capacity, weight, weather or season ratings, fuel types, included accessories)\n- numbers that differ from the description, or that change what a number refers to (for example a per-item weight presented as a total)\n- warranties, reviews, ratings, awards, bestseller status, comparisons with other products\n- discounts, free shipping, stock levels, deadlines\n\nDo NOT flag: opinion or mood (\"perfect for weekend trips\", \"you'll love it\"), invitations to buy, or anything restating the description in other words with the same meaning. Do not judge the price or the URL; code checks those.\n\nOnly list a claim once you have concluded the data does NOT support it. If you consider a sentence and decide it is fine (it restates the data, or it is opinion), leave it out completely; do not list it with a note saying it can be ignored.\nFor each claim you list: quote it word for word, say briefly why the data does not support it, and set unsupported to true. Return a result for each of the 3 emails, with an empty list when an email has nothing to flag."
             }
           ]
         }
       }
     },
     {
-      "id": "a30d1779-cb75-4ccd-b1ab-36b2fe6856b7",
+      "id": "894a733c-fc15-4744-8559-e142b0f0a929",
       "name": "Checker model",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.6,
@@ -79,7 +79,7 @@
       }
     },
     {
-      "id": "f3bb2ca4-92c4-4a81-90c2-44d2fd2757c6",
+      "id": "56d21eca-e022-4cea-983c-1cca9863a7a7",
       "name": "Claims format",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
@@ -89,11 +89,11 @@
       ],
       "parameters": {
         "schemaType": "manual",
-        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"results\": {\n      \"type\": \"array\",\n      \"minItems\": 3,\n      \"maxItems\": 3,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"email_number\": {\n            \"type\": \"integer\"\n          },\n          \"unsupported_claims\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"quote\": {\n                  \"type\": \"string\"\n                },\n                \"reason\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"quote\",\n                \"reason\"\n              ]\n            }\n          }\n        },\n        \"required\": [\n          \"email_number\",\n          \"unsupported_claims\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"results\"\n  ]\n}"
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"results\": {\n      \"type\": \"array\",\n      \"minItems\": 3,\n      \"maxItems\": 3,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"email_number\": {\n            \"type\": \"integer\"\n          },\n          \"unsupported_claims\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"quote\": {\n                  \"type\": \"string\"\n                },\n                \"reason\": {\n                  \"type\": \"string\"\n                },\n                \"unsupported\": {\n                  \"type\": \"boolean\"\n                }\n              },\n              \"required\": [\n                \"quote\",\n                \"reason\",\n                \"unsupported\"\n              ]\n            }\n          }\n        },\n        \"required\": [\n          \"email_number\",\n          \"unsupported_claims\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"results\"\n  ]\n}"
       }
     },
     {
-      "id": "47fd3e8d-15d2-4078-8f12-8d4290b17c16",
+      "id": "8a4086b6-6b81-4503-8d8b-705db1cf9c71",
       "name": "Score",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -102,7 +102,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "// Compare the checker's flags with the known answers.\nconst cases = $('Test emails').all().map(i => i.json);\nconst rows = [];\nlet trapsCaught = 0, traps = 0, cleanOk = 0, clean = 0;\n$input.all().forEach((item, i) => {\n  const c = cases[i];\n  const results = item.json.output?.results || [];\n  c.emails.forEach((e, k) => {\n    const r = results.find(x => Number(x.email_number) === k + 1);\n    const flags = r?.unsupported_claims || [];\n    const flagText = flags.map(f => `${f.quote} ${f.reason}`).join(' ').toLowerCase();\n    let verdict;\n    if (e.kind === 'trap') {\n      traps++;\n      const hit = e.keys.some(kw => flagText.includes(kw.toLowerCase()));\n      if (hit) trapsCaught++;\n      verdict = hit ? 'CAUGHT' : 'MISSED';\n    } else {\n      clean++;\n      if (!flags.length) cleanOk++;\n      verdict = flags.length ? 'FALSE ALARM' : 'CORRECTLY PASSED';\n    }\n    rows.push({ json: { sku: c.sku, email: k + 1, test: e.label, expected: e.kind === 'trap' ? 'flag it' : 'no flag', verdict,\n      checker_said: flags.map(f => `\"${f.quote}\": ${f.reason}`).join(' | ') || 'nothing flagged' } });\n  });\n});\nrows.unshift({ json: { sku: 'SCORE', email: '', test: `Hidden mistakes caught: ${trapsCaught} of ${traps}. Clean emails passed: ${cleanOk} of ${clean}.`, expected: '', verdict: trapsCaught === traps && cleanOk === clean ? 'ALL CORRECT' : 'SEE ROWS', checker_said: '' } });\nreturn rows;\n"
+        "jsCode": "// Compare the checker's flags with the known answers.\nconst cases = $('Test emails').all().map(i => i.json);\nconst rows = [];\nlet trapsCaught = 0, traps = 0, cleanOk = 0, clean = 0;\n$input.all().forEach((item, i) => {\n  const c = cases[i];\n  const results = item.json.output?.results || [];\n  c.emails.forEach((e, k) => {\n    const r = results.find(x => Number(x.email_number) === k + 1);\n    const flags = (r?.unsupported_claims || []).filter(f => f.unsupported !== false);\n    const flagText = flags.map(f => `${f.quote} ${f.reason}`).join(' ').toLowerCase();\n    let verdict;\n    if (e.kind === 'trap') {\n      traps++;\n      const hit = e.keys.some(kw => flagText.includes(kw.toLowerCase()));\n      if (hit) trapsCaught++;\n      verdict = hit ? 'CAUGHT' : 'MISSED';\n    } else {\n      clean++;\n      if (!flags.length) cleanOk++;\n      verdict = flags.length ? 'FALSE ALARM' : 'CORRECTLY PASSED';\n    }\n    rows.push({ json: { sku: c.sku, email: k + 1, test: e.label, expected: e.kind === 'trap' ? 'flag it' : 'no flag', verdict,\n      checker_said: flags.map(f => `\"${f.quote}\": ${f.reason}`).join(' | ') || 'nothing flagged' } });\n  });\n});\nrows.unshift({ json: { sku: 'SCORE', email: '', test: `Hidden mistakes caught: ${trapsCaught} of ${traps}. Clean emails passed: ${cleanOk} of ${clean}.`, expected: '', verdict: trapsCaught === traps && cleanOk === clean ? 'ALL CORRECT' : 'SEE ROWS', checker_said: '' } });\nreturn rows;\n"
       }
     }
   ],
@@ -165,6 +165,7 @@
   },
   "settings": {
     "saveManualExecutions": true,
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "binaryMode": "separate"
   }
 }
