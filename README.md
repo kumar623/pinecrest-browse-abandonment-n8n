@@ -52,7 +52,7 @@ Build QA report → Google Sheet "QA report" tab (one row per email)
 
 1. **Sheet:** create a Google Sheet with two tabs.
    - `Products`: import `data/products.csv` and add a column `run`, formatted as tick boxes (Insert → Checkbox).
-   - `QA report`: put these headers in row 1: `run_at, sku, product, email_number, send_timing, status, issue_count, issues, subject_1, subject_2, subject_3, preview_text, body, price, url`
+   - `QA report`: put these headers in row 1: `run_at, product, email, send_at, status, issues, subject_lines, preview_text, body`
 2. **Import:** in n8n, choose **⋯ → Import from file** and pick `workflow/pinecrest-browse-abandonment.json`.
 3. **Credentials:**
    - Open **Writer model** and **Checker model** and choose your Anthropic credential.
