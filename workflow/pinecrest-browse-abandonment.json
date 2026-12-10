@@ -2,7 +2,7 @@
   "name": "Pinecrest - Browse abandonment emails + QA",
   "nodes": [
     {
-      "id": "4d33cc40-7b70-4632-a79a-4b8bb9f5d42b",
+      "id": "28dbc504-b647-4db9-b2b6-2d85b60e4288",
       "name": "Run workflow",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -13,7 +13,7 @@
       "parameters": {}
     },
     {
-      "id": "763e20ba-4129-449f-86c4-1cd894c4dcfd",
+      "id": "751bb949-2ef2-4b87-a018-a4458524a971",
       "name": "Read Products tab",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -43,7 +43,7 @@
       }
     },
     {
-      "id": "86e26b86-9110-47c7-8388-8920c1ebdc1e",
+      "id": "5545ca9d-138e-4c18-ab6e-0c57c64c1b99",
       "name": "Pick ticked products",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -56,7 +56,7 @@
       }
     },
     {
-      "id": "74a1abef-241b-457b-8441-bf9689bc0f03",
+      "id": "80e8637b-c348-4a99-ad7d-ceb9e313bc05",
       "name": "AI: write 3 emails",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
@@ -82,7 +82,7 @@
       }
     },
     {
-      "id": "53d9555b-e336-41f2-b640-4036f5bdf85c",
+      "id": "3ba9cadc-52a8-4289-a815-428003bc4eaa",
       "name": "Writer model",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.6,
@@ -109,7 +109,7 @@
       }
     },
     {
-      "id": "e0cca9bd-0168-4c17-93b2-84ecafcf4cc4",
+      "id": "70377f80-5ada-4e72-9cad-d45c5d9ad91e",
       "name": "Email format",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
@@ -123,7 +123,7 @@
       }
     },
     {
-      "id": "1c0008ab-678a-4121-a8a7-22380e44450d",
+      "id": "72179e4a-8b4d-400d-b835-c6b618e4acd0",
       "name": "Test mode",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -136,7 +136,7 @@
       }
     },
     {
-      "id": "b9c55b18-2f8e-47bd-a993-1d6ce82303f2",
+      "id": "c3c435dc-9a19-4371-ad03-b966ad2cb5d0",
       "name": "Check links, prices & lengths",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -149,7 +149,7 @@
       }
     },
     {
-      "id": "a12f3dac-44e0-40d4-a423-5b74ec4a26f5",
+      "id": "869c41f3-6b49-43d1-96c2-e58a3a8fe1a3",
       "name": "AI: check claims",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
@@ -175,7 +175,7 @@
       }
     },
     {
-      "id": "51ccae0e-3087-4138-99b2-1265bb425668",
+      "id": "a7a46d77-61a6-49c5-981d-fde20ba222ae",
       "name": "Checker model",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.6,
@@ -202,7 +202,7 @@
       }
     },
     {
-      "id": "85d78b50-8541-41a3-a602-2642844d8dfc",
+      "id": "e7002755-384b-40f4-bf97-d2ca388efe91",
       "name": "Claims format",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
@@ -216,7 +216,7 @@
       }
     },
     {
-      "id": "1a60cf9a-16e5-4aa3-9569-aaee7b0b9a19",
+      "id": "db466707-0327-4eeb-bc3e-8624be5c6356",
       "name": "Build QA report",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -225,11 +225,11 @@
         300
       ],
       "parameters": {
-        "jsCode": "// One row per email: FAIL if anything is wrong, WARN for length notes only, PASS otherwise.\nconst checked = $('Check links, prices & lengths').all().map(i => i.json);\nconst runAt = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';\nconst rows = [];\n$input.all().forEach((item, i) => {\n  const { product, emails, test_mode } = checked[i];\n  const results = item.json.output?.results || [];\n  for (const e of emails) {\n    const r = results.find(x => Number(x.email_number) === Number(e.email_number));\n    const claims = (r?.unsupported_claims || []).map(c => `UNSUPPORTED CLAIM: \"${c.quote}\" (${c.reason})`);\n    const fails = [...e.rule_fails, ...claims];\n    if (!r) fails.push('CLAIM CHECK MISSING: the checker returned no result for this email, so review it by hand');\n    const status = fails.length ? 'FAIL' : (e.rule_warnings.length ? 'WARN' : 'PASS');\n    const sendAt = { 1: '+1 hour', 2: '+1 day', 3: '+3 days' }[Number(e.email_number)] || e.send_timing;\n    rows.push({ json: {\n      run_at: runAt + (test_mode ? ' (TEST MODE)' : ''),\n      product: `${product.name} (${product.sku})`,\n      email: Number(e.email_number),\n      send_at: sendAt,\n      status,\n      issues: [...fails, ...e.rule_warnings].join('\\n') || 'None',\n      subject_lines: (e.subject_lines || []).map((x, n) => `${n + 1}. ${x}`).join('\\n'),\n      preview_text: e.preview_text,\n      body: e.body\n    }});\n  }\n});\nreturn rows;\n"
+        "jsCode": "// One row per email: FAIL if anything is wrong, WARN for length notes only, PASS otherwise.\nconst checked = $('Check links, prices & lengths').all().map(i => i.json);\nconst runAt = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';\nconst rows = [];\n$input.all().forEach((item, i) => {\n  const { product, emails, test_mode } = checked[i];\n  const results = item.json.output?.results || [];\n  for (const e of emails) {\n    const r = results.find(x => Number(x.email_number) === Number(e.email_number));\n    const claims = (r?.unsupported_claims || []).map(c => `UNSUPPORTED CLAIM: \"${c.quote}\" (${c.reason})`);\n    const fails = [...e.rule_fails, ...claims];\n    if (!r) fails.push('CLAIM CHECK MISSING: the checker returned no result for this email, so review it by hand');\n    const status = fails.length ? 'FAIL' : (e.rule_warnings.length ? 'WARN' : 'PASS');\n    const sendAt = { 1: 'after 1 hour', 2: 'after 1 day', 3: 'after 3 days' }[Number(e.email_number)] || e.send_timing;\n    rows.push({ json: {\n      run_at: runAt + (test_mode ? ' (TEST MODE)' : ''),\n      product: `${product.name} (${product.sku})`,\n      email: Number(e.email_number),\n      send_at: sendAt,\n      status,\n      issues: [...fails, ...e.rule_warnings].join('\\n') || 'None',\n      subject_lines: (e.subject_lines || []).map((x, n) => `${n + 1}. ${x}`).join('\\n'),\n      preview_text: e.preview_text,\n      body: e.body\n    }});\n  }\n});\nreturn rows;\n"
       }
     },
     {
-      "id": "e5914c9a-db05-4987-ab5d-a66da67de59c",
+      "id": "37da3df7-bda8-4d2c-8e80-eeeaa3c42a6a",
       "name": "Write to QA report tab",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
