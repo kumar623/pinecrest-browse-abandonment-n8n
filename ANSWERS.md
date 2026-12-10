@@ -6,11 +6,7 @@ The weakest point is the AI claim checker, because it makes judgement calls: in 
 
 ## 2. Roughly how much time would it save per week? Show your math.
 
-**By hand:** writing one product's flow (3 emails × 3 subject lines, preview text and body) takes about 45 minutes, and checking specs, prices and links takes about 15 more, so **about 60 minutes per product**.
-
-**With the workflow:** about 1 minute to run, plus about 10 minutes to review the 3 emails and fix any FAIL, so **about 11 minutes per product**.
-
-**Saving:** 60 − 11 = **about 49 minutes per product**. If the team writes or refreshes flows for 10 products a week, that's 10 × 49 = 490 minutes, or **about 8 hours a week**. At 25 products it's about 20 hours a week. The AI costs a few cents per product. The real figure depends on how many products the team covers, and on how long its current writing and approval take.
+By hand, one product's flow (3 emails, each with 3 subject lines, preview text and body) takes about 45 minutes to write and about 15 more to check specs, prices and links, so **about 60 minutes per product**. With the workflow it takes about 1 minute to run plus about 10 minutes to review the 3 emails and fix any FAIL, so **about 11 minutes per product**. That saves 60 − 11 = **about 49 minutes per product**. At 10 products a week that's 10 × 49 = 490 minutes, or **about 8 hours a week** (about 20 hours at 25 products), and the AI costs only a few cents per product. The real figure depends on how many products the team covers and how long its current writing and approval take.
 
 ## 3. What would you build next for this team, and why?
 
