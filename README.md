@@ -11,7 +11,7 @@ Read Products tab → Pick ticked products (stops with a clear message if a row 
    ↓
 AI: write 3 emails          Claude Sonnet, "facts only" rules, structured output
    ↓                        (exactly 3 emails × 3 subject lines + preview text + body)
-Test mode (off)             set to true to plant mistakes and prove the QA works
+Test mode                   false for real runs; true plants mistakes to prove the QA works
    ↓
 Check links, prices & lengths     plain code, no AI
    ↓

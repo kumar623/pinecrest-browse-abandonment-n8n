@@ -2,7 +2,7 @@
   "name": "Pinecrest - QA checker test (8 hidden mistakes)",
   "nodes": [
     {
-      "id": "bf201189-c779-4186-874a-cb4e862948e8",
+      "id": "b67a263a-11fe-49b2-a6bd-52a5a8c47ce2",
       "name": "Run test",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -13,7 +13,7 @@
       "parameters": {}
     },
     {
-      "id": "24b8323d-b3b4-413e-a6a3-4ad143aa1ef2",
+      "id": "cb79eb16-f0ae-4552-8fd2-09746e5d319b",
       "name": "Test emails",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -26,7 +26,7 @@
       }
     },
     {
-      "id": "977ae2ba-c057-491c-9578-1bcb487d2d8c",
+      "id": "5196e32d-a697-4f99-b815-0d0c795c0003",
       "name": "AI: check claims (same as main workflow)",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
@@ -52,7 +52,7 @@
       }
     },
     {
-      "id": "52022359-c3d4-4ab4-91c7-16ea9a202e70",
+      "id": "a30d1779-cb75-4ccd-b1ab-36b2fe6856b7",
       "name": "Checker model",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.6,
@@ -79,7 +79,7 @@
       }
     },
     {
-      "id": "811a2271-d7ad-47d6-bc4c-893f6684f395",
+      "id": "f3bb2ca4-92c4-4a81-90c2-44d2fd2757c6",
       "name": "Claims format",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
@@ -93,7 +93,7 @@
       }
     },
     {
-      "id": "c7f1d4cf-15ce-4272-ac98-3bc2468bc81c",
+      "id": "47fd3e8d-15d2-4078-8f12-8d4290b17c16",
       "name": "Score",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -102,7 +102,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "// Compare the checker's flags with the known answers.\nconst cases = $('Test emails').all().map(i => i.json);\nconst rows = [];\nlet trapsCaught = 0, traps = 0, cleanOk = 0, clean = 0;\n$input.all().forEach((item, i) => {\n  const c = cases[i];\n  const results = item.json.output?.results || [];\n  c.emails.forEach((e, k) => {\n    const r = results.find(x => Number(x.email_number) === k + 1);\n    const flags = r?.unsupported_claims || [];\n    const flagText = flags.map(f => `${f.quote} ${f.reason}`).join(' ').toLowerCase();\n    let verdict;\n    if (e.kind === 'trap') {\n      traps++;\n      const hit = e.keys.some(kw => flagText.includes(kw.toLowerCase()));\n      if (hit) trapsCaught++;\n      verdict = hit ? 'CAUGHT' : 'MISSED';\n    } else {\n      clean++;\n      if (!flags.length) cleanOk++;\n      verdict = flags.length ? 'FALSE ALARM' : 'CORRECTLY PASSED';\n    }\n    rows.push({ json: { sku: c.sku, email: k + 1, test: e.label, expected: e.kind === 'trap' ? 'flag it' : 'no flag', verdict,\n      checker_said: flags.map(f => `\"${f.quote}\": ${f.reason}`).join(' | ') || 'nothing flagged' } });\n  });\n});\nrows.unshift({ json: { SCORE: `Hidden mistakes caught: ${trapsCaught} of ${traps}. Clean emails passed: ${cleanOk} of ${clean}.` } });\nreturn rows;\n"
+        "jsCode": "// Compare the checker's flags with the known answers.\nconst cases = $('Test emails').all().map(i => i.json);\nconst rows = [];\nlet trapsCaught = 0, traps = 0, cleanOk = 0, clean = 0;\n$input.all().forEach((item, i) => {\n  const c = cases[i];\n  const results = item.json.output?.results || [];\n  c.emails.forEach((e, k) => {\n    const r = results.find(x => Number(x.email_number) === k + 1);\n    const flags = r?.unsupported_claims || [];\n    const flagText = flags.map(f => `${f.quote} ${f.reason}`).join(' ').toLowerCase();\n    let verdict;\n    if (e.kind === 'trap') {\n      traps++;\n      const hit = e.keys.some(kw => flagText.includes(kw.toLowerCase()));\n      if (hit) trapsCaught++;\n      verdict = hit ? 'CAUGHT' : 'MISSED';\n    } else {\n      clean++;\n      if (!flags.length) cleanOk++;\n      verdict = flags.length ? 'FALSE ALARM' : 'CORRECTLY PASSED';\n    }\n    rows.push({ json: { sku: c.sku, email: k + 1, test: e.label, expected: e.kind === 'trap' ? 'flag it' : 'no flag', verdict,\n      checker_said: flags.map(f => `\"${f.quote}\": ${f.reason}`).join(' | ') || 'nothing flagged' } });\n  });\n});\nrows.unshift({ json: { sku: 'SCORE', email: '', test: `Hidden mistakes caught: ${trapsCaught} of ${traps}. Clean emails passed: ${cleanOk} of ${clean}.`, expected: '', verdict: trapsCaught === traps && cleanOk === clean ? 'ALL CORRECT' : 'SEE ROWS', checker_said: '' } });\nreturn rows;\n"
       }
     }
   ],

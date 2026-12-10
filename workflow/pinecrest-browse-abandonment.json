@@ -2,7 +2,7 @@
   "name": "Pinecrest - Browse abandonment emails + QA",
   "nodes": [
     {
-      "id": "07d5004a-a1a9-4489-8b53-2449d88bd586",
+      "id": "bd4e5014-dc56-45f0-8b97-91ca6b4e39b1",
       "name": "Run workflow",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -13,7 +13,7 @@
       "parameters": {}
     },
     {
-      "id": "2422832c-9ec5-46e3-8c70-3ff1f42a8622",
+      "id": "36e094e4-eb27-4a38-9411-9247fdc98ecb",
       "name": "Read Products tab",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -43,7 +43,7 @@
       }
     },
     {
-      "id": "7ec84d31-cb75-4ed7-a58c-fc563af7378a",
+      "id": "0b76bb4e-04ea-4555-8073-d634eea948f2",
       "name": "Pick ticked products",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -56,7 +56,7 @@
       }
     },
     {
-      "id": "f3664992-c4c0-4f64-a296-21dcdfe3af50",
+      "id": "bb0be4f8-41bc-4c12-a5f7-7d1ce319a7a8",
       "name": "AI: write 3 emails",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
@@ -82,7 +82,7 @@
       }
     },
     {
-      "id": "c2d6902f-fd0e-47bc-87b9-2dcb3ad235fa",
+      "id": "57798e64-a5d2-46f3-9626-196085197f8a",
       "name": "Writer model",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.6,
@@ -109,7 +109,7 @@
       }
     },
     {
-      "id": "0be86899-e082-43fa-9765-680fc0b3e9fe",
+      "id": "0751895a-851a-46d2-9a9f-11fafcc3f820",
       "name": "Email format",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
@@ -123,8 +123,8 @@
       }
     },
     {
-      "id": "18f1eb01-d00c-434b-b771-8b9bf5f1ca14",
-      "name": "Test mode (off)",
+      "id": "fa5271dc-c0b8-4056-9370-2e48ae8452d0",
+      "name": "Test mode",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -132,11 +132,11 @@
         300
       ],
       "parameters": {
-        "jsCode": "// TEST MODE: set to true to plant mistakes in Email 3 (wrong price, link removed,\n// made-up claims) and prove the QA catches them. Keep false for real runs.\nconst PLANT_TEST_ERRORS = false;\n\nconst products = $('Pick ticked products').all().map(i => i.json);\nreturn $input.all().map((item, i) => {\n  const product = products[i];\n  const emails = JSON.parse(JSON.stringify(item.json.output.emails));\n  if (PLANT_TEST_ERRORS && emails[2]) {\n    emails[2].body = emails[2].body.split(product.url).join('[link removed]') +\n      ` Today only $${(product.price - 10).toFixed(2)}, and it's fully waterproof with a lifetime warranty.`;\n  }\n  return { json: { product, emails, test_mode: PLANT_TEST_ERRORS } };\n});\n"
+        "jsCode": "// TEST MODE\n//   false = normal run (use this for real work)\n//   true  = plant mistakes in Email 3 (wrong price, link removed, made-up claims)\n//           to prove the QA catches them. Set it back to false afterwards.\nconst PLANT_TEST_ERRORS = false;\n\nconst products = $('Pick ticked products').all().map(i => i.json);\nreturn $input.all().map((item, i) => {\n  const product = products[i];\n  const emails = JSON.parse(JSON.stringify(item.json.output.emails));\n  if (PLANT_TEST_ERRORS && emails[2]) {\n    emails[2].body = emails[2].body.split(product.url).join('[link removed]') +\n      ` Today only $${(product.price - 10).toFixed(2)}, and it's fully waterproof with a lifetime warranty.`;\n  }\n  return { json: { product, emails, test_mode: PLANT_TEST_ERRORS } };\n});\n"
       }
     },
     {
-      "id": "304f1bb2-3273-4f44-aae6-746dda2ec798",
+      "id": "24d1dcc0-c549-4a2c-8266-208d15d5b935",
       "name": "Check links, prices & lengths",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -149,7 +149,7 @@
       }
     },
     {
-      "id": "8616b53b-255d-465d-b524-aa50b06d9466",
+      "id": "145ef4d6-b248-4694-8941-3a09d68f904e",
       "name": "AI: check claims",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
@@ -175,7 +175,7 @@
       }
     },
     {
-      "id": "aeb24945-c70e-485d-9903-abfa0939f3c1",
+      "id": "daaeb67e-07c4-4a8b-aacc-d679ea6c2c29",
       "name": "Checker model",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.6,
@@ -202,7 +202,7 @@
       }
     },
     {
-      "id": "44921523-a5b0-4e10-be58-0612897c532f",
+      "id": "aa18a158-3d93-4606-87cd-880e16c504d7",
       "name": "Claims format",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
@@ -216,7 +216,7 @@
       }
     },
     {
-      "id": "190a6e2b-1110-49c1-86ba-2af787aa164d",
+      "id": "60aba0c1-69f2-4f96-9144-a5a9bcffc6c9",
       "name": "Build QA report",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -229,7 +229,7 @@
       }
     },
     {
-      "id": "4c633aae-586d-4732-bb26-397371b611a3",
+      "id": "6bcf9ab2-d5a4-433e-9be4-2d583f043483",
       "name": "Write to QA report tab",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -303,14 +303,14 @@
       "main": [
         [
           {
-            "node": "Test mode (off)",
+            "node": "Test mode",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Test mode (off)": {
+    "Test mode": {
       "main": [
         [
           {
@@ -401,6 +401,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "saveManualExecutions": true
+    "saveManualExecutions": true,
+    "binaryMode": "separate"
   }
 }
